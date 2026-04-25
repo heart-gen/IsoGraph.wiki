@@ -108,16 +108,44 @@ If the right `alpha` is unknown, run stability selection — see
 
 ---
 
-## Baseline Backend — CLI Path
+## Baseline Backend — CLI and Python
 
-The baseline backend is the only one available through `isograph fit` directly.
-Covariates are controlled through the `fit.yaml` config or Hydra overrides.
+`isograph fit` supports all backends via the `--backend` flag. Use it for quick
+exploratory runs or hyperparameter sweeps without writing Python.
 
 ```bash
+# VAE (default)
 isograph fit \
   --dataset-path benchmarks/datasets/custom/my_cohort_v1 \
-  --output-dir artifacts/fits/my_cohort_v1
+  --output-dir artifacts/fits/vae_default
+
+# Baseline backend
+isograph fit \
+  --dataset-path benchmarks/datasets/custom/my_cohort_v1 \
+  --backend baseline \
+  --output-dir artifacts/fits/baseline
+
+# VAE with Hydra overrides (pass after --)
+isograph fit \
+  --dataset-path benchmarks/datasets/custom/my_cohort_v1 \
+  --backend vae \
+  --output-dir artifacts/fits/vae_tuned \
+  -- vae.alpha=0.6 vae.hidden_dim=256 vae.n_epochs=400
+
+# GPU-Latent with percentile threshold
+isograph fit \
+  --dataset-path benchmarks/datasets/custom/my_cohort_v1 \
+  --backend gpu_latent \
+  -- gpu_latent.alpha_percentile=95.0
 ```
+
+Outputs are written to `--output-dir`:
+- `modules.parquet`, `edges.parquet`, `traits.parquet`, `feature_scores.parquet`
+- `calibration.json` (when the backend produces one — VAE, latent, GPU-latent)
+- `fit_config.json`
+
+Default config values for all backends live in `configs/fit.yaml`. Any field can be
+overridden on the command line after `--`.
 
 Or from Python with full config control:
 

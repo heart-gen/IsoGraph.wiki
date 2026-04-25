@@ -84,11 +84,48 @@ bundle = DatasetBundle(
 )
 
 output_dir = Path("benchmarks/datasets/custom/my_cohort_v1")
+```
+
+## Step 2: Validate Inputs Before Saving
+
+Run this pre-flight check **before** calling `save_dataset_bundle`. It reports every
+alignment problem in a single error message rather than failing silently or mid-write.
+
+```python
+from isograph.io.artifacts import validate_bundle_inputs
+
+validate_bundle_inputs(
+    sample_table=sample_table,
+    transcript_table=transcript_table,
+    transcript_counts=transcript_counts,
+    gene_table=gene_table,       # optional but recommended
+    gene_counts=gene_counts,     # optional but recommended
+)
+# Raises ValueError if anything is wrong, e.g.:
+#   validate_bundle_inputs found 2 problem(s):
+#     - transcript_counts columns (200) != sample_table rows (6)
+#     - transcript_table is missing required column 'gene_id'
+```
+
+What it checks:
+
+- `sample_table` has `sample_id` with no duplicates
+- `transcript_table` has `transcript_id` and `gene_id` with no duplicate transcript IDs
+- `transcript_counts` shape is `(n_transcripts, n_samples)`
+- `gene_table` has `gene_id` with no duplicates (when provided)
+- `gene_counts` shape is `(n_genes, n_samples)` (when provided)
+- No NaN or Inf in either count matrix
+- No negative counts
+- All `gene_id` values in `transcript_table` are present in `gene_table`
+
+## Step 3: Save the Bundle
+
+```python
 save_dataset_bundle(bundle, output_dir)
 print("Bundle written to", output_dir)
 ```
 
-## Step 2: Validate the Bundle by Loading It
+## Step 4: Confirm the Bundle Loads Correctly
 
 ```python
 from pathlib import Path

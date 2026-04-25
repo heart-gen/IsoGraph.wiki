@@ -4,22 +4,14 @@ This walkthrough gets a fresh checkout to the first successful benchmark run.
 
 ## Prerequisites
 
-- `conda` installed and available in your shell
-- a local checkout of the IsoGraph repository
-- **Optional**: PyTorch (required for the VAE and GPU-latent backends)
+- Python `3.11`–`3.14` installed
+- **Optional**: PyTorch (required for the VAE and GPU-latent backends — `pip install torch`)
 - **Optional**: R ≥ 4.0 with the `WGCNA` package (required for the WGCNA backend)
 
-## Step 1: Create the Environment
+## Step 1: Install IsoGraph
 
 ```bash
-conda env create -f environment.yml
-conda activate isograph
-```
-
-If `conda` is not initialized in the current shell, run:
-
-```bash
-eval "$(conda shell.bash hook)"
+pip install isograph
 ```
 
 ## Step 2: Confirm the CLI is Available
@@ -72,8 +64,8 @@ isograph benchmark -- \
 
 ## If This Fails
 
-- If `isograph` is not found: confirm the environment is activated (`conda activate isograph`).
-- If imports fail: reinstall with `python -m pip install -e .`.
+- If `isograph` is not found: confirm the package is installed (`pip install isograph`).
+- If imports fail: reinstall with `pip install --force-reinstall isograph`.
 - If the VAE backend raises `ImportError`: install PyTorch (`pip install torch`).
 - If the WGCNA backend raises an error: confirm `Rscript --version` works and that the
   `WGCNA` R package is installed.

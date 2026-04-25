@@ -15,6 +15,7 @@ repository under `docs/`.
 - [Residualization and Trait Association](Residualization-and-Trait-Association)
 - [Choosing a Backend](Choosing-a-Backend)
 - [Tuning and Stability Selection](Tuning-and-Stability-Selection)
+- [Tuning the VAE Backend](Tuning-the-VAE-Backend)
 - [Interpreting Outputs](Interpreting-Outputs)
 - [Troubleshooting](Troubleshooting)
 
@@ -22,7 +23,7 @@ repository under `docs/`.
 
 | Location | Contents |
 |---|---|
-| `README.md` | Project overview, installation, status, citation |
+| `README.md` | Project overview, installation, citation |
 | `docs/` | Reference docs (backends, config, artifacts, CLI, API) |
 | Wiki | Step-by-step tutorials for bringing your own data |
 
