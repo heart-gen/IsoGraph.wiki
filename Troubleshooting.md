@@ -2,24 +2,30 @@
 
 ## `isograph: command not found`
 
-Activate the conda environment and confirm the package is installed:
+Confirm the package is installed:
 
 ```bash
-conda activate isograph
-python -m pip install -e .
+pip install isograph
 ```
 
 ## Bundle Load Fails
 
-The most common causes are dimension mismatches. Check:
+Run the pre-flight validator on your raw inputs **before** saving the bundle — it reports
+all alignment problems at once:
 
-- `manifest.json` exists in the bundle directory
-- Transcript feature-table row count matches transcript-count matrix row count
-- Gene feature-table row count matches gene-count matrix row count
-- Sample-table row count matches every matrix column count
-- Transcript table contains both `transcript_id` and `gene_id` columns
+```python
+from isograph.io.artifacts import validate_bundle_inputs
 
-Quick diagnostic:
+validate_bundle_inputs(
+    sample_table=sample_table,
+    transcript_table=transcript_table,
+    transcript_counts=transcript_counts,
+    gene_table=gene_table,    # optional
+    gene_counts=gene_counts,  # optional
+)
+```
+
+If the bundle is already saved, load it and check dimensions manually:
 
 ```python
 from pathlib import Path
@@ -32,11 +38,23 @@ print("Count matrix shape:", bundle.matrices["transcript_counts"].shape)
 # rows should equal n_transcripts, columns should equal n_samples
 ```
 
-## `fit` Works but Other Backends Do Not via CLI
+Common causes:
+- `manifest.json` missing from the bundle directory
+- Matrix row count doesn't match feature-table row count
+- Matrix column count doesn't match sample-table row count
+- Transcript table missing `transcript_id` or `gene_id` column
 
-`isograph fit` only runs the baseline backend. For latent, graph, VAE, WGCNA, or
-GPU-latent backends on custom data, use the Python API directly — see
-[Running IsoGraph on Your Own Data](Running-IsoGraph-on-Your-Own-Data).
+## Choosing a Backend via CLI
+
+`isograph fit` supports all backends with the `--backend` flag:
+
+```bash
+isograph fit --dataset-path my_cohort --backend vae
+isograph fit --dataset-path my_cohort --backend gpu_latent -- gpu_latent.alpha_percentile=95.0
+```
+
+See [Running IsoGraph on Your Own Data](Running-IsoGraph-on-Your-Own-Data) for full examples
+and Hydra override syntax.
 
 ## VAE or GPU-Latent Import Error
 
@@ -65,18 +83,26 @@ install.packages("WGCNA")
 
 ## GPU-Latent Finds No Modules (recovery = 0, empty module table)
 
-FA-based partial correlations are structurally small, especially at high p/n ratios
-(many genes, few samples). Use `alpha_percentile` instead of a fixed `alpha`:
+FA-based partial correlations are structurally small at high p/n ratios because the
+Woodbury precision matrix is low-rank (rank = k ≪ p). BIC selects few components at
+scale, which limits module recovery.
+
+For datasets up to ~800 genes, lower the fixed `alpha` (try `0.05`, `0.02`, `0.01`).
+
+For datasets with > 2 000 genes, use `alpha_percentile` to set a data-adaptive threshold:
 
 ```python
 from isograph.workflow.config import GpuLatentModelConfig
 
 config = GpuLatentModelConfig(
-    alpha_percentile=95.0,   # threshold = 95th percentile of |partial_corr|
+    alpha_percentile=99.5,   # keep top 0.5% of gene pairs
+    n_components_grid=[8, 10, 12, 15, 18, 20],
+    max_iter=1000,
 )
 ```
 
-Or lower the fixed `alpha` (try `0.02`, `0.01`, `0.005` in sequence).
+If recovery is still low above 2 000 genes, **switch to the VAE backend** — it is the
+recommended default for large datasets and recovers modules reliably at 6 000–12 000 genes.
 
 ## Trait Table is Empty
 
