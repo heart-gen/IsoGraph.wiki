@@ -1,9 +1,9 @@
 # IsoGraph Wiki
 
 The Wiki is the tutorial layer for IsoGraph. Use it when you want a step-by-step path from
-installation to running the software on your own dataset.
+installation to running the software on your own bulk RNA-seq dataset.
 
-For exact API and configuration reference, use the Read the Docs source tree in the main
+For exact API and configuration reference, see the Read the Docs source tree in the main
 repository under `docs/`.
 
 ## Start Here
@@ -12,6 +12,7 @@ repository under `docs/`.
 - [Preparing Your Data for IsoGraph](Preparing-Your-Data-for-IsoGraph)
 - [Building an IsoGraph Dataset Bundle](Building-an-IsoGraph-Dataset-Bundle)
 - [Running IsoGraph on Your Own Data](Running-IsoGraph-on-Your-Own-Data)
+- [Residualization and Trait Association](Residualization-and-Trait-Association)
 - [Choosing a Backend](Choosing-a-Backend)
 - [Tuning and Stability Selection](Tuning-and-Stability-Selection)
 - [Interpreting Outputs](Interpreting-Outputs)
@@ -19,9 +20,11 @@ repository under `docs/`.
 
 ## What Goes Where
 
-- `README.md`: project overview, installation, status, citation, acknowledgements.
-- `docs/`: reference material intended for Read the Docs.
-- Wiki: tutorial workflows with exact commands and worked examples.
+| Location | Contents |
+|---|---|
+| `README.md` | Project overview, installation, status, citation |
+| `docs/` | Reference docs (backends, config, artifacts, CLI, API) |
+| Wiki | Step-by-step tutorials for bringing your own data |
 
 ## Acknowledgements
 

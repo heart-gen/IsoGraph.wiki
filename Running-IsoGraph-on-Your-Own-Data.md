@@ -1,37 +1,35 @@
 # Running IsoGraph on Your Own Data
 
-Once your bundle exists, you have two main paths:
+Once your bundle exists, you can fit any IsoGraph backend against it. This page shows all
+six backends with realistic configurations for custom cohort data.
 
-- CLI for the baseline backend
-- Python API for latent, graph, and VAE backends
+All examples assume the bundle is at `benchmarks/datasets/custom/my_cohort_v1`.
 
-## Baseline CLI Path
+---
 
-```bash
-isograph fit \
-  --dataset-path benchmarks/datasets/custom/my_cohort_v1 \
-  --output-dir artifacts/fits/my_cohort_v1
-```
+## VAE Backend (Recommended)
 
-Expected outputs:
-
-- `modules.parquet`
-- `edges.parquet`
-- `traits.parquet`
-- `feature_scores.parquet`
-- `fit_config.json`
-
-## Latent Backend from Python
+The VAE backend is the default and gives the best recovery across dataset sizes.
 
 ```python
 from pathlib import Path
 
 from isograph.io.artifacts import load_dataset_bundle
-from isograph.models.latent import LatentNetworkModel
-from isograph.workflow.config import LatentModelConfig
+from isograph.models.vae import VaeNetworkModel
+from isograph.workflow.config import VaeModelConfig
 
 bundle = load_dataset_bundle(Path("benchmarks/datasets/custom/my_cohort_v1"))
-model = LatentNetworkModel(LatentModelConfig(alpha=0.05, n_components=5))
+
+config = VaeModelConfig(
+    hidden_dim=128,          # increase to 256–512 for > 1 000 genes
+    latent_dim=8,
+    n_epochs=500,
+    alpha=0.70,              # Pearson correlation threshold for network edges
+    residualize_covariates=["RIN", "PMI", "mito_mapping_rate", "percent_assigned"],
+    trait_columns=["Dx", "Age"],
+)
+
+model = VaeNetworkModel(config)
 artifacts = model.fit(
     transcript_counts=bundle.matrices["transcript_counts"],
     transcript_table=bundle.feature_tables["transcript"],
@@ -39,16 +37,126 @@ artifacts = model.fit(
 )
 
 print(artifacts.module_table.head())
-print(artifacts.edge_table.head())
+print(artifacts.trait_table)
 ```
 
-## Graph Backend from Python
+See [Residualization and Trait Association](Residualization-and-Trait-Association) for
+guidance on what columns to include and why.
+
+---
+
+## GPU-Latent Backend
+
+Factor Analysis with the Woodbury identity and BIC-based component selection.
+
+```python
+from isograph.models.gpu_latent import GpuLatentNetworkModel
+from isograph.workflow.config import GpuLatentModelConfig
+
+config = GpuLatentModelConfig(
+    n_components_grid=[2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15],
+    bic_selection=True,
+    max_iter=500,
+    alpha=0.03,
+    # Use alpha_percentile instead of fixed alpha when partial correlations are small.
+    # alpha_percentile=95.0,   # keeps top 5% of gene pairs — adaptive to dataset scale
+    residualize_covariates=["RIN", "PMI", "mito_mapping_rate", "percent_assigned"],
+    trait_columns=["Dx", "Age"],
+)
+
+model = GpuLatentNetworkModel(config)
+artifacts = model.fit(
+    transcript_counts=bundle.matrices["transcript_counts"],
+    transcript_table=bundle.feature_tables["transcript"],
+    sample_table=bundle.sample_table,
+)
+
+# Per-gene noise variances — high ψ means a gene's switch coordinate is noisy
+noise_var = artifacts.calibration["gpu_latent_per_gene_noise_var"]
+```
+
+If you get no modules (empty `module_table`), switch to `alpha_percentile=95.0` —
+see [Tuning and Stability Selection](Tuning-and-Stability-Selection).
+
+---
+
+## Latent Backend
+
+sklearn Factor Analysis with cross-validated component selection.
+
+```python
+from isograph.models.latent import LatentNetworkModel
+from isograph.workflow.config import LatentModelConfig
+
+config = LatentModelConfig(
+    n_components_grid=[2, 3, 4, 5, 6, 7, 8, 9, 10],
+    alpha=0.02,              # FA partial correlations are typically 0.01–0.05
+    residualize_covariates=["RIN", "PMI", "mito_mapping_rate", "percent_assigned"],
+    trait_columns=["Dx", "Age"],
+)
+
+model = LatentNetworkModel(config)
+artifacts = model.fit(
+    transcript_counts=bundle.matrices["transcript_counts"],
+    transcript_table=bundle.feature_tables["transcript"],
+    sample_table=bundle.sample_table,
+)
+```
+
+If the right `alpha` is unknown, run stability selection — see
+[Tuning and Stability Selection](Tuning-and-Stability-Selection).
+
+---
+
+## Baseline Backend — CLI Path
+
+The baseline backend is the only one available through `isograph fit` directly.
+Covariates are controlled through the `fit.yaml` config or Hydra overrides.
+
+```bash
+isograph fit \
+  --dataset-path benchmarks/datasets/custom/my_cohort_v1 \
+  --output-dir artifacts/fits/my_cohort_v1
+```
+
+Or from Python with full config control:
+
+```python
+from isograph.models.baseline import BaselineNetworkModel
+from isograph.workflow.config import BaselineModelConfig
+
+config = BaselineModelConfig(
+    alpha=0.12,
+    residualize_covariates=["RIN", "PMI", "mito_mapping_rate", "percent_assigned"],
+    trait_columns=["Dx", "Age"],
+)
+
+model = BaselineNetworkModel(config)
+artifacts = model.fit(
+    transcript_counts=bundle.matrices["transcript_counts"],
+    transcript_table=bundle.feature_tables["transcript"],
+    sample_table=bundle.sample_table,
+)
+```
+
+---
+
+## Graph Backend
+
+Extends the latent backend with graph-Laplacian smoothing.
 
 ```python
 from isograph.models.graph import GraphNetworkModel
 from isograph.workflow.config import GraphModelConfig
 
-model = GraphNetworkModel(GraphModelConfig(alpha=0.05, gamma=0.5))
+config = GraphModelConfig(
+    alpha=0.05,
+    gamma=0.5,
+    residualize_covariates=["RIN", "PMI", "mito_mapping_rate", "percent_assigned"],
+    trait_columns=["Dx", "Age"],
+)
+
+model = GraphNetworkModel(config)
 artifacts = model.fit(
     transcript_counts=bundle.matrices["transcript_counts"],
     transcript_table=bundle.feature_tables["transcript"],
@@ -56,15 +164,25 @@ artifacts = model.fit(
 )
 ```
 
-## VAE Backend from Python
+---
 
-Install PyTorch first, then:
+## WGCNA Backend
+
+Requires R with the `WGCNA` package and `Rscript` on `PATH`.
 
 ```python
-from isograph.models.vae import VaeNetworkModel
-from isograph.workflow.config import VaeModelConfig
+from isograph.models.wgcna import WgcnaNetworkModel
+from isograph.workflow.config import WgcnaModelConfig
 
-model = VaeNetworkModel(VaeModelConfig(alpha=0.70, latent_dim=8))
+config = WgcnaModelConfig(
+    power=None,              # None = auto-select via scale-free fit
+    min_module_size=30,      # WGCNA default; smaller than this is noise
+    network_type="signed",
+    residualize_covariates=["RIN", "PMI", "mito_mapping_rate", "percent_assigned"],
+    trait_columns=["Dx", "Age"],
+)
+
+model = WgcnaNetworkModel(config)
 artifacts = model.fit(
     transcript_counts=bundle.matrices["transcript_counts"],
     transcript_table=bundle.feature_tables["transcript"],
@@ -72,7 +190,27 @@ artifacts = model.fit(
 )
 ```
 
-## Important Current Boundary
+---
 
-The `benchmark` command is for the bundled fixture suite. For your own data today, use
-`fit` for the baseline backend or the Python API for the other backends.
+## Saving Results
+
+All backends return the same `FitArtifacts` object. Save it manually:
+
+```python
+import pandas as pd
+from pathlib import Path
+
+out = Path("artifacts/fits/my_cohort_v1")
+out.mkdir(parents=True, exist_ok=True)
+
+artifacts.module_table.to_parquet(out / "modules.parquet",       index=False)
+artifacts.edge_table.to_parquet(  out / "edges.parquet",         index=False)
+artifacts.trait_table.to_parquet( out / "traits.parquet",        index=False)
+artifacts.feature_scores.to_parquet(out / "feature_scores.parquet", index=False)
+
+import json
+with open(out / "calibration.json", "w") as f:
+    json.dump(artifacts.calibration, f, indent=2)
+```
+
+See [Interpreting Outputs](Interpreting-Outputs) for what each file contains.
