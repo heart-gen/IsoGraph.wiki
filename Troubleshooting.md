@@ -50,15 +50,14 @@ Common causes:
 
 ```bash
 isograph fit --dataset-path my_cohort --backend vae
-isograph fit --dataset-path my_cohort --backend gpu_latent -- gpu_latent.alpha_percentile=95.0
 ```
 
 See [Running IsoGraph on Your Own Data](Running-IsoGraph-on-Your-Own-Data) for full examples
 and Hydra override syntax.
 
-## VAE or GPU-Latent Import Error
+## VAE Import Error
 
-Both backends require PyTorch. Install it separately before use:
+The VAE backend requires PyTorch. Install it separately before use:
 
 ```bash
 pip install torch
@@ -81,28 +80,15 @@ Install WGCNA from within R if needed:
 install.packages("WGCNA")
 ```
 
-## GPU-Latent Finds No Modules (recovery = 0, empty module table)
+## Latent Backend Finds No Modules or Runs Out of Memory
 
-FA-based partial correlations are structurally small at high p/n ratios because the
-Woodbury precision matrix is low-rank (rank = k ≪ p). BIC selects few components at
-scale, which limits module recovery.
+The latent backend constructs a full p×p covariance matrix in memory. For datasets with
+>> features (> ~1 000 genes), this becomes memory-prohibitive and module recovery
+degrades. If this happens, **switch to the VAE backend** — it is the recommended default
+and recovers modules reliably at 6 000–12 000 genes.
 
-For datasets up to ~800 genes, lower the fixed `alpha` (try `0.05`, `0.02`, `0.01`).
-
-For datasets with > 2 000 genes, use `alpha_percentile` to set a data-adaptive threshold:
-
-```python
-from isograph.workflow.config import GpuLatentModelConfig
-
-config = GpuLatentModelConfig(
-    alpha_percentile=99.5,   # keep top 0.5% of gene pairs
-    n_components_grid=[8, 10, 12, 15, 18, 20],
-    max_iter=1000,
-)
-```
-
-If recovery is still low above 2 000 genes, **switch to the VAE backend** — it is the
-recommended default for large datasets and recovers modules reliably at 6 000–12 000 genes.
+For smaller datasets (≤ ~1 000 genes) where the latent backend produces no modules,
+lower the fixed `alpha` (try `0.05`, `0.02`, `0.01`).
 
 ## Trait Table is Empty
 

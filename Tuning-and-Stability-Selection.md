@@ -1,8 +1,7 @@
 # Tuning and Stability Selection
 
-IsoGraph provides two complementary mechanisms for choosing edge thresholds:
-**stability selection** (subsample-based, for real data) and **auto percentile alpha**
-(data-adaptive, for FA-based backends at scale).
+IsoGraph provides stability selection (subsample-based, for real data) as the primary
+mechanism for choosing edge thresholds on real data.
 
 ## Stability Selection
 
@@ -53,28 +52,11 @@ print(result.summary_table())
 - IsoGraph reports the coarsest alpha that still yields at least one stable edge as
   `recommended_alpha`.
 
-## Auto Percentile Alpha (GPU-Latent)
-
-The GPU-latent backend supports a data-adaptive threshold via `alpha_percentile`. Instead
-of a fixed numeric threshold, the model computes the Nth percentile of absolute
-partial-correlation values across all gene pairs and uses that as the cutoff.
-
-This is particularly useful at high p/n ratios (e.g. 6 000–12 000 genes with 240 samples)
-where FA partial correlations are structurally small and a fixed threshold gives zero edges.
-
-```yaml
-gpu_latent:
-  alpha: 0.03            # fallback if alpha_percentile is None
-  alpha_percentile: 95.0 # threshold = 95th percentile of |partial_corr|; keeps top 5%
-```
-
-Use `alpha_percentile: 95.0` as a starting point. The computed threshold and the chosen
-percentile are both recorded in `calibration["alpha_threshold"]` and
-`calibration["alpha_percentile"]` for auditing.
-
 ## If Tuning Fails
 
 - Reduce `n_iterations` temporarily if you are only smoke-testing the workflow.
 - Confirm your bundle contains `transcript_counts`, a transcript table, and aligned sample metadata.
 - Confirm the chosen backend can fit the dataset without import or optional-dependency errors.
-- For GPU-latent with no modules found, switch to `alpha_percentile` mode — see Troubleshooting.
+- For the latent backend with no modules found on a large dataset (> ~1 000 genes), switch
+  to the VAE backend — the latent backend's p×p covariance matrix becomes memory-prohibitive
+  at scale and module recovery degrades. See [Troubleshooting](Troubleshooting).

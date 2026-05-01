@@ -1,7 +1,7 @@
 # Running IsoGraph on Your Own Data
 
 Once your bundle exists, you can fit any IsoGraph backend against it. This page shows all
-six backends with realistic configurations for custom cohort data.
+five backends with realistic configurations for custom cohort data.
 
 All examples assume the bundle is at `benchmarks/datasets/custom/my_cohort_v1`.
 
@@ -45,41 +45,6 @@ guidance on what columns to include and why.
 
 ---
 
-## GPU-Latent Backend
-
-Factor Analysis with the Woodbury identity and BIC-based component selection.
-
-```python
-from isograph.models.gpu_latent import GpuLatentNetworkModel
-from isograph.workflow.config import GpuLatentModelConfig
-
-config = GpuLatentModelConfig(
-    n_components_grid=[2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15],
-    bic_selection=True,
-    max_iter=500,
-    alpha=0.03,
-    # Use alpha_percentile instead of fixed alpha when partial correlations are small.
-    # alpha_percentile=95.0,   # keeps top 5% of gene pairs — adaptive to dataset scale
-    residualize_covariates=["RIN", "PMI", "mito_mapping_rate", "percent_assigned"],
-    trait_columns=["Dx", "Age"],
-)
-
-model = GpuLatentNetworkModel(config)
-artifacts = model.fit(
-    transcript_counts=bundle.matrices["transcript_counts"],
-    transcript_table=bundle.feature_tables["transcript"],
-    sample_table=bundle.sample_table,
-)
-
-# Per-gene noise variances — high ψ means a gene's switch coordinate is noisy
-noise_var = artifacts.calibration["gpu_latent_per_gene_noise_var"]
-```
-
-If you get no modules (empty `module_table`), switch to `alpha_percentile=95.0` —
-see [Tuning and Stability Selection](Tuning-and-Stability-Selection).
-
----
-
 ## Latent Backend
 
 sklearn Factor Analysis with cross-validated component selection.
@@ -94,6 +59,8 @@ config = LatentModelConfig(
     residualize_covariates=["RIN", "PMI", "mito_mapping_rate", "percent_assigned"],
     trait_columns=["Dx", "Age"],
 )
+# Note: the latent backend builds a p×p covariance matrix. For datasets with
+# >> features (> ~1 000 genes), switch to the VAE backend instead.
 
 model = LatentNetworkModel(config)
 artifacts = model.fit(
@@ -132,16 +99,11 @@ isograph fit \
   --output-dir artifacts/fits/vae_tuned \
   -- vae.alpha=0.6 vae.hidden_dim=256 vae.n_epochs=400
 
-# GPU-Latent with percentile threshold
-isograph fit \
-  --dataset-path benchmarks/datasets/custom/my_cohort_v1 \
-  --backend gpu_latent \
-  -- gpu_latent.alpha_percentile=95.0
 ```
 
 Outputs are written to `--output-dir`:
 - `modules.parquet`, `edges.parquet`, `traits.parquet`, `feature_scores.parquet`
-- `calibration.json` (when the backend produces one — VAE, latent, GPU-latent)
+- `calibration.json` (when the backend produces one — VAE, latent)
 - `fit_config.json`
 
 Default config values for all backends live in `configs/fit.yaml`. Any field can be
