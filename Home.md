@@ -17,6 +17,7 @@ repository under `docs/`.
 - [Tuning and Stability Selection](Tuning-and-Stability-Selection)
 - [Tuning the VAE Backend](Tuning-the-VAE-Backend)
 - [Interpreting Outputs](Interpreting-Outputs)
+- [Explaining Modules](Explaining-Modules)
 - [Troubleshooting](Troubleshooting)
 
 ## What Goes Where
