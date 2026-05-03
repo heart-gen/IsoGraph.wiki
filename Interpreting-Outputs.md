@@ -35,8 +35,8 @@ G0042    G0087    0.341
 G0042    G0093    0.218
 ```
 
-- **`weight`**: partial correlation (baseline, latent, graph, GPU-latent) or Pearson
-  correlation (VAE). Positive = co-expressed; negative = anti-correlated.
+- **`weight`**: partial correlation (baseline, latent, graph) or Pearson correlation
+  (VAE). Positive = co-expressed; negative = anti-correlated.
 - The WGCNA backend returns an empty edge table in blockwise mode (> 5 000 genes).
 - A very dense edge table (millions of edges) suggests `alpha` is too low.
 
@@ -99,17 +99,6 @@ model-specific diagnostics.
 | `n_components_used` | Component count selected by CV or fixed. |
 | `converged` | Whether EM converged within `max_iter`. |
 
-### GPU Latent (`gpu_latent`)
-
-| Field | Meaning |
-|---|---|
-| `mean_log_likelihood` | Average per-sample FA log-likelihood. |
-| `reconstruction_rmse` | Mean reconstruction error. |
-| `mean_noise_variance` | Average diagonal noise variance across genes. |
-| `gpu_latent_per_gene_noise_var` | Per-gene noise variance vector (length = n_genes). High = unreliable switch signal for that gene. |
-| `n_components_used` | Component count selected by BIC or fixed. |
-| `alpha_threshold` | Computed edge threshold when `alpha_percentile` was used. |
-
 ---
 
 ## Benchmark Runner Outputs
@@ -121,7 +110,7 @@ When using `isograph benchmark`, additional files are written under
 |---|---|
 | `benchmark.json` | Per-fixture: n_modules, n_edges, recovery (if ground truth exists), runtime |
 | `runtime-memory.json` | Per-fixture: runtime in seconds, peak memory in bytes |
-| `calibration.json` | Aggregated calibration fields across fixtures (latent/VAE/GPU-latent) |
+| `calibration.json` | Aggregated calibration fields across fixtures (latent/VAE) |
 | `<fixture>-stability.json` | Stability selection results (when `run_stability_selection: true`) |
 
 ---
@@ -139,3 +128,29 @@ When using `isograph benchmark`, additional files are written under
    underfits; much lower on training data may indicate overfitting.
 5. **`n_collapsed_dims` = 0 for the VAE** — any collapsed dimensions mean the model
    could not extract that many independent signals. Consider reducing `latent_dim`.
+
+---
+
+## Module Explanation Outputs
+
+After fitting, use `isograph explain-module` to produce per-module driver tables and
+optional plots. See [Explaining Modules](Explaining-Modules) for the full walkthrough.
+
+**Per-module outputs** in `{output_dir}/{module_id}/`:
+
+| File | Contents |
+|---|---|
+| `gene_driver_table.parquet` | Gene-level Pearson r with module eigengene, FDR-corrected p-values, sorted by \|r\| |
+| `transcript_polarity_table.parquet` | Per-transcript r, FDR, `switch_strength` = max(r) − min(r) within gene |
+| `high_vs_low_table.parquet` | Mean usage contrast: top vs. bottom module percentile samples |
+| `vae_drivers.parquet` | High-confidence VAE decoder attribution (with `--vae-attribution`) |
+| `ig_attributions.parquet` | Captum IG scores per transcript (with `--integrated-gradients`) |
+
+**What to look for:**
+
+- **`switch_strength` > 1.0** in `transcript_polarity_table` — genes where one transcript
+  is strongly positively correlated and another is negatively correlated indicate true
+  isoform switching rather than overall expression change.
+- **`gene_driver_table.qvalue` < 0.05** — statistically supported driver genes.
+- **`vae_drivers.parquet` non-empty** — high-confidence drivers confirmed by the decoder
+  Jacobian; particularly useful when Pearson |r| rankings and VAE attribution agree.

@@ -5,7 +5,8 @@ This walkthrough gets a fresh checkout to the first successful benchmark run.
 ## Prerequisites
 
 - Python `3.11`–`3.14` installed
-- **Optional**: PyTorch (required for the VAE and GPU-latent backends — `pip install torch`)
+- **Optional**: PyTorch (required for the VAE backend — `pip install torch`; also enables
+  VAE decoder attribution and Captum Integrated Gradients in `explain-module`)
 - **Optional**: R ≥ 4.0 with the `WGCNA` package (required for the WGCNA backend)
 
 ## Step 1: Install IsoGraph
