@@ -70,3 +70,13 @@ isograph benchmark -- \
 - If the VAE backend raises `ImportError`: install PyTorch (`pip install torch`).
 - If the WGCNA backend raises an error: confirm `Rscript --version` works and that the
   `WGCNA` R package is installed.
+
+## Optional: Stage 9 Multiplex Smoke
+
+After the first-run toy benchmark works, you can verify the calibrated multiplex VAE config:
+
+```bash
+isograph benchmark --config-name stage9_multiplex_vae -- fixture_filter=medium_multiplex_v1
+```
+
+This writes compact JSON reports under `artifacts/reports/`; generated dataset bundles and per-fixture benchmark directories are reproducible and ignored by git.

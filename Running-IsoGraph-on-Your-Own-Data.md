@@ -204,3 +204,37 @@ with open(out / "calibration.json", "w") as f:
 ```
 
 See [Interpreting Outputs](Interpreting-Outputs) for what each file contains.
+
+## Multiplex Mode (Abundance + Switching)
+
+When your bundle includes a `gene_counts` matrix, all backends automatically activate the
+abundance channel alongside the isoform-switch channel. No additional configuration is
+required to enable multiplex mode — the presence of `gene_counts` is the switch.
+
+To pass gene-level counts to the VAE backend from Python:
+
+```python
+artifacts = model.fit(
+    transcript_counts=bundle.matrices["transcript_counts"],
+    transcript_table=bundle.feature_tables["transcript"],
+    gene_counts=bundle.matrices["gene_counts"],    # activates abundance channel
+    gene_table=bundle.feature_tables["gene"],
+    sample_table=bundle.sample_table,
+)
+```
+
+Every fit that uses multiplex channels writes `module_gene_roles.parquet` to the output
+directory. Read it to understand what is driving each module:
+
+```python
+import pandas as pd
+roles = pd.read_parquet("artifacts/fits/my_cohort/module_gene_roles.parquet")
+# module_role values: coupled, abundance_only, switch_only, discordant, inactive
+roles.groupby(["module_id", "module_role"]).size().unstack(fill_value=0)
+```
+
+For a complete walkthrough from bundle construction to module explanation, see
+[Multiplex Abundance Workflows](Multiplex-Abundance-Workflows).
+
+For benchmark validation on the `multiplex_v1` synthetic suite, see
+[Multiplex and Stress Benchmarks](Multiplex-and-Stress-Benchmarks).

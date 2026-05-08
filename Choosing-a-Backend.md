@@ -42,6 +42,7 @@ Choose the VAE backend for most production use cases:
 
 - best module recovery on realistic bulk RNA-seq data
 - scales to 6 000–12 000 genes (25:1–50:1 genes-to-samples ratios)
+- calibrated multiplex discovery with separate switch and abundance thresholds
 - nonlinear latent representation with early stopping and collapse diagnostics
 - optional checkpoint saving and latent-dimension grid search
 
@@ -54,7 +55,8 @@ weighted gene co-expression network analysis workflow:
 
 - signed or unsigned WGCNA networks via R's `blockwiseModules`
 - automatic blockwise mode for datasets above 5 000 genes (avoids O(n²) TOM)
-- side-by-side recovery and runtime comparison against IsoGraph backends
+- configurable subprocess timeout for long-running stress comparisons
+- side-by-side recovery, runtime, and over-segmentation comparison against IsoGraph backends
 
 Requires R with the `WGCNA` package installed and `Rscript` on `PATH`. The backend
 calls R via subprocess — no Python R bridge required.
@@ -68,3 +70,5 @@ For a new custom dataset:
 2. Use **latent** if PyTorch is unavailable and your dataset has ≤ ~1 000 genes.
 3. Use **WGCNA** only for benchmark comparison — it requires R and is slower at scale.
 4. Use **baseline** or **graph** only when you have a specific reason to avoid FA denoising.
+
+For multiplex stress tests, compare recovery with detected module count. On the 12k-gene `xxlarge_multiplex_v1` fixture, VAE detected the correct 16 modules with recovery `0.9266666666666667`, while WGCNA detected 1898 modules with recovery `0.9191666666666665`.
