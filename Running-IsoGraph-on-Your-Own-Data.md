@@ -43,6 +43,12 @@ print(artifacts.trait_table)
 See [Residualization and Trait Association](Residualization-and-Trait-Association) for
 guidance on what columns to include and why.
 
+The VAE backend also exposes several **opt-in stabilizers** (all off by default) for harder
+cohorts — gradient clipping for training divergence (`grad_clip_norm`), switch-reliability
+weighting for split-half instability (`switch_reliability_weighting`), background-module rejection
+(`grey_min_intra_degree`), and multiplex threshold calibration (`alpha_switch_grid`). See
+[Tuning the VAE Backend](Tuning-the-VAE-Backend#opt-in-stabilizers-and-reliability-controls).
+
 ---
 
 ## Latent Backend

@@ -73,6 +73,27 @@ Useful for:
 - visualizing switching patterns per sample
 - diagnosing whether residualization removed the expected signal
 
+### Python-API-only diagnostics (not written by `isograph fit`)
+
+`model.fit(...)` returns a `FitArtifacts` object whose tables the CLI saves to the parquet files
+above. A few additional diagnostic attributes are populated on the object but are **not** written to
+disk by `isograph fit` — access them from Python if you need them:
+
+| Attribute | Contents |
+|---|---|
+| `node_diagnostics` | Per-gene (node) diagnostics from module detection. |
+| `feature_reconstruction` | Single-source reconstruction-similarity data per feature. |
+| `eigengene_table` | Modules × samples eigengene matrix (also used internally for trait tests). |
+
+```python
+artifacts = model.fit(...)
+artifacts.node_diagnostics.head()      # available in-process, not as a file
+```
+
+For per-transcript drivers along a gene's switch axis, the helper
+`gene_switch_loadings()` (`isograph.features.switch`) returns each transcript's loading on the
+gene's switch coordinate — useful for explaining *which* isoforms drive a gene's switch signal.
+
 ---
 
 ## Calibration Fields
@@ -86,8 +107,18 @@ model-specific diagnostics.
 |---|---|
 | `reconstruction_rmse` | Mean reconstruction error of the decoded switch matrix. Lower = better fit. |
 | `vae_latent_dim` | Number of latent dimensions selected (if `latent_dim_grid` was used). |
-| `val_loss_final` | Final validation loss. |
-| `n_collapsed_dims` | Latent dimensions that collapsed to the prior. Nonzero = underfitting signal. |
+| `vae_final_elbo` | Best (lowest) validation ELBO reached during training. |
+| `vae_final_recon_loss` / `vae_final_kl_loss` | Reconstruction and KL components of the final loss. |
+| `vae_best_epoch` / `vae_n_epochs_trained` | Epoch of the best checkpoint and total epochs trained. |
+| `vae_early_stopped` / `converged` | Whether early stopping fired. |
+| `vae_beta_used` | The `beta` value applied. |
+| `vae_n_collapsed_dims` | Latent dimensions that collapsed to the prior. Nonzero = underfitting signal. |
+| `vae_posterior_collapse` | `true` when any dimension collapsed (`vae_n_collapsed_dims > 0`). |
+| `vae_per_dim_kl` / `vae_collapsed_dim_indices` / `vae_mean_kl` | Per-dimension KL diagnostics. |
+
+In **multiplex** runs the VAE calibration additionally records the auto-selected edge thresholds and
+partition choice: `selected_alpha_switch`, `alpha_switch_sweep`, `selected_alpha_abundance`, and
+`leiden_selection` (when `alpha_switch_grid` / `alpha_abundance_grid` are used).
 
 ### Latent (`latent`)
 
@@ -126,7 +157,7 @@ When using `isograph benchmark`, additional files are written under
 4. **Calibration `reconstruction_rmse` is small** — for a 400-gene dataset, RMSE < 0.05
    on switch coordinates (range ≈ ±2) is typical. Much higher suggests the model
    underfits; much lower on training data may indicate overfitting.
-5. **`n_collapsed_dims` = 0 for the VAE** — any collapsed dimensions mean the model
+5. **`vae_n_collapsed_dims` = 0 for the VAE** — any collapsed dimensions mean the model
    could not extract that many independent signals. Consider reducing `latent_dim`.
 
 ---

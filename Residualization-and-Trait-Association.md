@@ -81,6 +81,27 @@ quality metrics, an empty list is valid:
 config = VaeModelConfig(residualize_covariates=[])
 ```
 
+### Composition-level residualization: `residualize_composition`
+
+By default, covariates are regressed out of the **collapsed switch score** (the 1-D coordinate)
+*after* it is computed. With `residualize_composition=True`, the same covariates are instead
+regressed out of each gene's **CLR composition** *before* the switch PC1 is derived. This is robust
+to confounds that rotate a gene's per-gene principal axis — most notably RNA 3′ degradation, which
+can change *which* isoform-usage direction dominates rather than just shifting the score along a
+fixed axis. Default is `False`, which preserves the original behavior.
+
+```python
+config = VaeModelConfig(
+    residualize_covariates=["RIN", "PMI"],
+    residualize_composition=True,   # regress before the per-gene switch axis is fixed
+)
+```
+
+For degradation that makes a gene's switch coordinate untrustworthy altogether (rather than merely
+biased), see the complementary **switch-reliability weighting** controls
+(`switch_reliability_weighting`, `degradation_covariate`, and the covariate-free `"estimability"`
+source) documented in [Tuning the VAE Backend](Tuning-the-VAE-Backend#opt-in-stabilizers-and-reliability-controls).
+
 ---
 
 ## Trait Association — Testing Modules Against Biology
