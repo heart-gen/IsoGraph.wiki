@@ -130,3 +130,45 @@ Reduce `n_iterations` while debugging, then increase it for the final real-data 
   use `alpha_percentile`.
 - All singleton (no modules): same as above. Also check that `min_module_size` is not
   set higher than your expected module sizes.
+
+## VAE Training Diverges (ELBO → huge or `nan`)
+
+On some cohorts (e.g. GTEx at `lr=1e-3`) the VAE can take early exploding-gradient steps that drive
+the loss to `~1e8`/`nan`. Enable gradient clipping:
+
+```python
+config = VaeModelConfig(grad_clip_norm=1.0)
+```
+
+A divergence guard is always active (non-finite validation loss → restore best checkpoint and stop),
+so a diverged run will halt rather than produce garbage, but clipping lets a single learning rate
+train cleanly across heterogeneous cohorts. See
+[Tuning the VAE Backend](Tuning-the-VAE-Backend#opt-in-stabilizers-and-reliability-controls).
+
+## Modules Don't Reproduce Across Subsamples (low split-half stability)
+
+If module membership shifts a lot between bootstrap resamples, weakly-estimable switch coordinates
+or background genes are usually the cause. Two opt-in controls help:
+
+```python
+config = VaeModelConfig(
+    switch_reliability_weighting=True,
+    switch_reliability_source="estimability",  # covariate-free; down-weights noisy switch genes
+    grey_min_intra_degree=2,                    # leave weakly-connected background genes unassigned
+)
+```
+
+Do **not** use the deprecated `leiden_max_giant_frac` knob — it regresses split-half stability; the
+giant-component cap is now automatic. See
+[Tuning and Stability Selection](Tuning-and-Stability-Selection).
+
+## Switch Channel Collapses Into One Giant Module (multiplex)
+
+If switch–switch edges form a single giant component in multiplex mode, let IsoGraph calibrate the
+switch threshold instead of fixing it:
+
+```python
+config = VaeModelConfig(
+    alpha_switch_grid=[0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90],
+)
+```

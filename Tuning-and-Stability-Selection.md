@@ -80,6 +80,32 @@ schizophrenia/bipolar enrichment survived (and additional MDD/AD signal appeared
 modestly-sized, region-specific modules). 5.0 keeps modules interpretable without
 over-fragmenting into a long tail of singletons.
 
+### Determinism and the automatic giant-component cap
+
+Two changes make single-run partitioning reproducible and self-correcting, so you rarely need to
+hand-tune resolution against giant modules:
+
+- **Deterministic single-run Leiden.** Community detection on a single fit is now edge-weighted and
+  seeded, so the same graph and seed always yield the same partition.
+- **Data-driven giant-component cap.** IsoGraph caps oversized catch-all modules automatically based
+  on the graph, rather than relying on a fixed fraction. The old `leiden_max_giant_frac` knob is
+  **deprecated** — it regressed split-half stability — and you should not set it; remove it from any
+  existing configs.
+
+### Improving split-half stability and module purity
+
+If modules reproduce poorly across subsamples (low split-half stability) or are diluted by weakly
+connected background genes, two opt-in VAE controls help and pair naturally with stability selection:
+
+- **`switch_reliability_source="estimability"`** (with `switch_reliability_weighting=True`) — a
+  covariate-free reliability weight that down-weights genes whose switch coordinate is essentially
+  sampling noise, a common driver of split-half instability.
+- **`grey_min_intra_degree`** — a WGCNA-style grey-module filter that leaves weakly connected genes
+  unassigned instead of folding them into modules.
+
+Both are documented in detail in
+[Tuning the VAE Backend](Tuning-the-VAE-Backend#opt-in-stabilizers-and-reliability-controls).
+
 ### Running a biology-driven resolution sweep
 
 There is no universally correct resolution — the right value depends on the

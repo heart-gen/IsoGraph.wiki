@@ -97,7 +97,9 @@ values.
 
 ## Parameter Reporting Checklist
 
-Include these in your Methods section or Supplementary Table:
+Include these in your Methods section or Supplementary Table. The "Default" column shows the
+`stage9_multiplex_vae` values this guide builds on (the publication baseline); where a field is not
+set in that config the effective dataclass default is shown instead.
 
 | Parameter | Config field | Default | Your value |
 |---|---|---|---|
@@ -107,12 +109,18 @@ Include these in your Methods section or Supplementary Table:
 | Hidden dimension | `vae.hidden_dim` | 128 (<1k genes) / 256 (>1k) | |
 | Latent dimension | `vae.latent_dim` | 8 | |
 | Max training epochs | `vae.n_epochs` | 500 | |
-| Early-stopping patience | `vae.patience` | 35 | |
-| KL beta | `vae.beta` | 1.0 | |
+| Early-stopping patience | `vae.patience` | 50 | |
+| KL beta | `vae.beta` | 0.5 | |
+| Gradient clip norm | `vae.grad_clip_norm` | None (off) | |
 | Switch edge threshold | `vae.alpha_switch` | 0.70 | |
+| Switch edge grid | `vae.alpha_switch_grid` | — | |
 | Abundance edge threshold | `vae.alpha_abundance` | (grid-selected) | |
 | Abundance edge grid | `vae.alpha_abundance_grid` | — | |
+| Leiden resolution | `vae.leiden_resolution` | 5.0 | |
 | Covariates residualized | `residualize_covariates` | — | |
+| Composition-level residualization | `vae.residualize_composition` | False | |
+| Switch-reliability weighting | `vae.switch_reliability_weighting` (+ `…_source`) | False (off) | |
+| Background-module rejection | `vae.grey_min_intra_degree` | 0 (off) | |
 | Trait columns tested | `trait_columns` | — | |
 | Minimum module size | `min_module_size` | 2 | |
 | FDR method (drivers) | `--fdr-method` | `bh` | |
@@ -137,8 +145,9 @@ If you ran IsoGraph against a synthetic fixture with planted modules, report:
 - Number of discovered modules and their size distribution
 
 ### VAE training diagnostics (real data)
-- Number of collapsed latent dimensions (KL < 0.01; target: 0)
-- Final reconstruction RMSE
+- Number of collapsed latent dimensions (`vae_n_collapsed_dims` in `calibration.json`,
+  KL < 0.01; target: 0)
+- Final reconstruction RMSE (`reconstruction_rmse`)
 
 ---
 

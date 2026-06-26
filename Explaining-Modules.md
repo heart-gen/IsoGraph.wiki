@@ -82,6 +82,12 @@ print(switching[["gene_id", "feature_id", "r", "switch_strength"]].head())
 transcript is nearly perfectly positively correlated while another is negatively
 correlated — a canonical isoform switch.
 
+> **Complementary view.** The `transcript_polarity_table` ranks transcripts by their correlation
+> with the *module eigengene*. To instead see how each transcript loads onto a *gene's own* switch
+> coordinate (independent of any module), the Python helper `gene_switch_loadings()`
+> (`isograph.features.switch`) returns per-transcript switch-axis loadings. This is a standalone
+> utility, not part of `explain-module` output.
+
 ### High-vs-Low Contrast
 
 Open `M000/high_vs_low_table.parquet` for mean usage contrasts between samples in the top
