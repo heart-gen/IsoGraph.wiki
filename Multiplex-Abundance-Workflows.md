@@ -110,8 +110,11 @@ You need two count matrices from your RNA-seq pipeline:
 | `transcript_counts` | transcripts × samples | Salmon/kallisto quantification |
 | `gene_counts` | genes × samples | Summed transcript counts or separate alignment |
 
-The `gene_counts` matrix is what activates the abundance channel. If you only supply
-`transcript_counts`, IsoGraph falls back to switch-only mode.
+Providing separate `gene_counts` gives more accurate per-gene expression totals; if
+omitted, IsoGraph sums `transcript_counts` to gene level automatically. Either way,
+abundance channels are always built and appear in `feature_scores`. To include
+abundance-abundance edges in the network (multiplex mode), you must also enable them via
+config — see Step 4 below.
 
 ### Step 2: Build feature channels (Python)
 
@@ -122,7 +125,7 @@ from isograph.features.channels import gene_feature_channels
 
 # transcript_counts: ndarray (n_transcripts × n_samples)
 # transcript_table: DataFrame with at least columns: transcript_id, gene_id
-# gene_counts: ndarray (n_genes × n_samples)
+# gene_counts: ndarray (n_genes × n_samples)  — optional; summed from transcripts if omitted
 # gene_table: DataFrame with at least column: gene_id
 
 feature_matrix, feature_info = gene_feature_channels(
@@ -137,11 +140,18 @@ feature_matrix, feature_info = gene_feature_channels(
 print(feature_info["feature_type"].value_counts())
 ```
 
+Both channels are always built — from `gene_counts` if supplied (more accurate expression
+totals), otherwise from transcript counts summed to gene level. Both channels appear in
+`feature_scores` and are used for trait associations and role classification regardless of
+backend. **Linear backends (baseline, latent, graph) infer graph edges from switch-only
+partial correlations by default.** To include abundance-abundance edges in the network,
+set `allow_abundance_abundance=True` or `alpha_abundance_grid=[...]` in the backend config.
+
 ### Step 3: Build the dataset bundle
 
 See [Building an IsoGraph Dataset Bundle](Building-an-IsoGraph-Dataset-Bundle) for the
-full bundle schema. The key addition for multiplex mode is including the `gene_counts`
-matrix in `matrices` and the `gene` feature table in `feature_tables`:
+full bundle schema. Providing `gene_counts` in `matrices` and `gene` in `feature_tables`
+enables accurate per-gene abundance totals for multiplex mode:
 
 ```python
 from isograph.io.artifacts import save_dataset_bundle, DatasetBundle
@@ -162,7 +172,7 @@ bundle = DatasetBundle(
 save_dataset_bundle(bundle, output_dir="benchmarks/datasets/custom/my_cohort_v1")
 ```
 
-### Step 4: Fit with the VAE backend (recommended)
+### Step 4: Fit with the VAE backend (recommended for multiplex)
 
 ```bash
 isograph fit \
@@ -170,8 +180,9 @@ isograph fit \
   --output-dir artifacts/fits/my_cohort
 ```
 
-The VAE backend detects the `gene_counts` matrix automatically and enables multiplex mode.
-To pass tuning overrides:
+Without any multiplex config fields, linear backends default to switch-only graph
+inference. To activate multiplex mode (abundance-abundance edges in the network), pass
+`alpha_abundance_grid` or `allow_abundance_abundance` as overrides:
 
 ```bash
 isograph fit \

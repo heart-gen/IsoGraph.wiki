@@ -12,6 +12,11 @@ Choose the baseline backend when you want:
 - the current CLI path for custom data (`isograph fit`)
 - a deterministic regression target
 
+Graph edges are inferred from switch-channel partial correlations only by default.
+Abundance channels appear in `feature_scores` (trait associations, role classification)
+but do not drive the network unless `allow_abundance_abundance=True` or
+`alpha_abundance_grid` is set.
+
 ## Latent
 
 Choose the latent backend when you want:
@@ -21,8 +26,9 @@ Choose the latent backend when you want:
 - cross-validated or fixed component count selection
 - stability selection for real-data alpha tuning
 
-Note: partial-correlation thresholds for FA-based backends are structurally small
-(~0.01–0.05). Use `fixture_latent_overrides` to set per-fixture `alpha` values.
+FA denoising operates on switch-only channels by default (same multiplex opt-in as
+baseline). Note: partial-correlation thresholds for FA-based backends are structurally
+small (~0.01–0.05). Use `fixture_latent_overrides` to set per-fixture `alpha` values.
 
 > **Memory warning:** The latent backend constructs a full p×p covariance matrix. For
 > datasets with >> features (> ~1 000 genes), memory requirements become prohibitive.
@@ -35,6 +41,9 @@ Choose the graph backend when you want:
 - graph-Laplacian smoothing before latent inference
 - graph-specific diagnostics and prior-edge weighting
 - a graph-aware extension of the latent workflow
+
+Laplacian smoothing and FA both operate on switch-only channels by default (same
+multiplex opt-in as latent).
 
 ## VAE (recommended default)
 
