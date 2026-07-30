@@ -59,8 +59,9 @@ M001        Dx     -0.231      0.109
 
 ### `feature_scores.parquet` — Gene Switch Coordinates
 
-The residualized switch-coordinate matrix: one row per gene, one column per sample.
-This is the representation used internally by the network model.
+The switch-coordinate matrix: one row per gene, one column per sample. On the `vae` backend
+(the default) these are the **raw, pre-residualization** values; the `baseline`, `graph`,
+`latent`, and `wgcna` backends persist the residualized matrix here instead.
 
 ```
 gene_id   S001    S002    S003  ...
@@ -68,10 +69,19 @@ G0042     -1.24   0.87   -0.95
 G0087     -1.19   0.82   -0.91
 ```
 
+> **On `vae`, this is not the matrix the model embedded.** When `residualize_covariates` is
+> set, the VAE and Leiden clustering operate on the *residualized* matrix, but
+> `feature_scores` persists the raw values so that covariates enter inference exactly once —
+> in your own downstream model. See [Residualization is a discovery-only
+> knob](Residualization-and-Trait-Association#residualization-is-a-discovery-only-knob).
+
 Useful for:
 - computing module eigengenes manually
 - visualizing switching patterns per sample
-- diagnosing whether residualization removed the expected signal
+- fitting your own covariate-adjusted trait model on top of a module eigengene
+
+To diagnose whether residualization removed the expected signal, use `residualization_qc`
+(below) — not this table.
 
 ### Python-API-only diagnostics (not written by `isograph fit`)
 
@@ -84,6 +94,15 @@ disk by `isograph fit` — access them from Python if you need them:
 | `node_diagnostics` | Per-gene (node) diagnostics from module detection. |
 | `feature_reconstruction` | Single-source reconstruction-similarity data per feature. |
 | `eigengene_table` | Modules × samples eigengene matrix (also used internally for trait tests). |
+| `residualization_qc` | Per-feature before/after residualization QC. `vae` backend only; `None` when no covariate resolved. |
+
+`residualization_qc` carries `var_before`, `var_after`, `var_retained_frac`,
+`confound_r2_before`, and `confound_r2_after` per feature, plus whichever of `feature_id`,
+`gene_id`, and `feature_type` the feature table provides. A working residualization drives
+`confound_r2_after` toward zero; `var_retained_frac` is the collateral signal it cost. This
+is the only observable check on real data, where module recovery cannot be measured —
+see [Residualization and Trait
+Association](Residualization-and-Trait-Association#checking-that-residualization-did-something-residualization_qc).
 
 ```python
 artifacts = model.fit(...)

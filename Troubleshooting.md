@@ -107,12 +107,43 @@ config = VaeModelConfig(trait_columns=["diagnosis", "age_at_death"])
 
 ## No Residualization Happening
 
-If none of the columns in `residualize_covariates` are present in the sample table,
-residualization is silently skipped. Verify your sample table has the expected columns:
+IsoGraph warns when a covariate cannot be used, so check your warnings first:
+
+```
+RuntimeWarning: residualize_covariates not found in sample_table and ignored: ['RIN']
+RuntimeWarning: residualize_covariates dropped as constant (no variance to regress out): ['batch']
+```
+
+Names are case-sensitive. Verify your sample table has the expected columns:
 
 ```python
 print(bundle.sample_table.columns.tolist())
 ```
+
+If no covariate resolves, the design reduces to an intercept and the switch coordinates pass
+through unchanged. To confirm residualization actually took effect, check
+`FitArtifacts.residualization_qc` — `confound_r2_after` should be near zero:
+
+```python
+artifacts = model.fit(bundle)
+artifacts.residualization_qc["confound_r2_after"].max()
+```
+
+`residualization_qc` is `None` when no covariate resolved, and is only emitted by the `vae`
+backend.
+
+## `feature_scores` Doesn't Look Residualized
+
+On the `vae` backend this is expected. Residualization is a **discovery-only** knob there:
+the VAE and Leiden cluster on the residualized matrix, but `feature_scores` persists raw,
+pre-residualization values so that covariates enter inference exactly once — in your own
+downstream model. `traits.parquet` is derived from `feature_scores` and is therefore also
+unadjusted.
+
+On the `baseline`, `graph`, `latent`, and `wgcna` backends the opposite holds — those persist
+the residualized matrix — so do **not** also adjust for the same covariates downstream. See
+[Residualization is a discovery-only
+knob](Residualization-and-Trait-Association#residualization-is-a-discovery-only-knob).
 
 ## `freeze-real` Fails
 

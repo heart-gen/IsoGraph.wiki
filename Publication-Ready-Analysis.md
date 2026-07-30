@@ -83,6 +83,9 @@ values.
 > before network inference. The VAE encoder and decoder used hidden dimension [HIDDEN_DIM]
 > and latent dimension [LATENT_DIM], trained for up to [N_EPOCHS] epochs with patience
 > [PATIENCE]. Connected components with at least [MIN_SIZE] genes were retained as modules.
+> Covariate residualization was applied to module discovery only; per-gene switch
+> coordinates were retained in their raw, pre-residualization form for downstream
+> inference, so that covariates were adjusted for exactly once.
 > Module eigengenes were computed as sign-aligned means of member-gene switch coordinates.
 > Each gene in each discovered module was classified by channel role — `coupled`,
 > `switch_only`, `abundance_only`, or `discordant` — based on Pearson correlations
@@ -92,6 +95,19 @@ values.
 > per trait across modules using the Benjamini-Hochberg procedure. Module drivers were
 > identified by Pearson correlation between each gene-level switch coordinate and the
 > module eigengene (Benjamini-Hochberg FDR ≤ 0.05).
+
+> **Two claims in this boilerplate describe steps you must perform yourself** — IsoGraph does
+> not do them for you, so delete them if you skip them:
+>
+> 1. **BH correction of trait p-values.** `traits.parquet` has columns `module_id`, `trait`,
+>    `effect`, `pvalue` only. The `pvalue` is uncorrected and no q value is written. Apply
+>    the correction per trait across modules in your own analysis. (Driver tables from
+>    `explain-module` *do* carry a `qvalue`; the trait table does not.)
+> 2. **Covariate adjustment of the trait test.** Module eigengenes are built from raw
+>    `feature_scores`, so the built-in Welch/Pearson trait test is unadjusted. For
+>    publication-grade inference, refit the eigengene–trait model with your covariates in it.
+>    See [Residualization is a discovery-only
+>    knob](Residualization-and-Trait-Association#residualization-is-a-discovery-only-knob).
 
 ---
 
@@ -103,7 +119,7 @@ set in that config the effective dataclass default is shown instead.
 
 | Parameter | Config field | Default | Your value |
 |---|---|---|---|
-| IsoGraph version | — | 0.1.4 | |
+| IsoGraph version | — | 0.1.4 (PyPI) / 0.1.5 (unreleased) | |
 | Backend | `backend` | `vae` | |
 | Random seed | `seed` | 7 | |
 | Hidden dimension | `vae.hidden_dim` | 128 (<1k genes) / 256 (>1k) | |

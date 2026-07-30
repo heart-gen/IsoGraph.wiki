@@ -18,9 +18,9 @@ using ordinary least squares:
 switch_score_gene_i = β₀ + β₁·RIN + β₂·PMI + β₃·mito_rate + β₄·pct_assigned + ε
 ```
 
-The **residuals ε** replace the original switch scores. This removes systematic variation
-caused by RNA quality, degradation, or processing differences so the downstream network
-reflects biology rather than batch effects.
+The **residuals ε** replace the original switch scores *in the matrix the model embeds*.
+This removes systematic variation caused by RNA quality, degradation, or processing
+differences so the downstream network reflects biology rather than batch effects.
 
 ### Why it matters
 
@@ -28,11 +28,86 @@ Without residualization, modules may be driven by technical variables (e.g. samp
 low RIN cluster together regardless of diagnosis). With residualization, the covariance
 structure in the switch-coordinate matrix reflects genuine co-expression patterns.
 
+### Residualization is a *discovery-only* knob
+
+This is the most important thing to understand about residualization in IsoGraph. It changed
+after 0.1.4, and it applies to the **`vae` backend** (the default).
+
+| Stage | Matrix used |
+|---|---|
+| VAE embedding + Leiden clustering (module discovery) | **residualized** |
+| `feature_scores.parquet` | **raw** (pre-residualization) |
+| Module eigengenes → `traits.parquet` | **raw** (derived from `feature_scores`) |
+
+> ⚠️ **Backend-specific.** The `baseline`, `graph`, `latent`, and `wgcna` backends were not
+> changed: they still persist the **residualized** matrix in `feature_scores`, and they do
+> not emit `residualization_qc`. On those backends, a downstream model that adjusts for the
+> same covariates *will* double-adjust them. Check which backend you ran before building a
+> covariate-adjusted downstream model.
+
+Residualization shapes *which genes group into which modules*. It does **not** propagate
+into the persisted per-gene scores. Module discovery is unchanged for a fixed covariate set —
+the clustering input is identical to before — but everything downstream of `feature_scores`
+now sees raw values.
+
+**Why:** covariates should enter inference exactly once. Previously `feature_scores` held
+the residualized matrix, so a downstream model that adjusted for the same covariates
+regressed them out twice. Now the single inference adjustment is the one *you* apply in your
+own downstream model.
+
+**What this means in practice:**
+
+- The built-in `traits.parquet` test is **not** covariate-adjusted. It is a Pearson/Welch
+  test on the raw eigengene. Treat it as a screen, not as your final inference.
+- For publication-grade trait inference, build the eigengene from `feature_scores.parquet`
+  and fit your own model with the covariates in it (e.g. `eigengene ~ Dx + RIN + PMI + …`).
+- Do not "pre-clean" `feature_scores` by residualizing it yourself *and* also putting the
+  same covariates in your downstream model — that reintroduces the double adjustment.
+
+### Checking that residualization did something: `residualization_qc`
+
+On real data you cannot measure module recovery, so the residualization step is otherwise
+invisible. `FitArtifacts.residualization_qc` makes it observable. It is populated by the
+`vae` backend whenever at least one covariate resolves (it is `None` otherwise, and on all
+other backends), and is available from the Python API — it is **not** written to disk by
+`isograph fit`:
+
+```python
+artifacts = model.fit(bundle)
+qc = artifacts.residualization_qc
+qc.head()
+```
+
+| Column | Meaning |
+|---|---|
+| `var_before`, `var_after` | Per-feature variance before and after residualization |
+| `var_retained_frac` | `var_after / var_before` — how much signal survived |
+| `confound_r2_before` | Fraction of the feature's variance explained by the covariate axis, before |
+| `confound_r2_after` | The same, after — should be ≈ 0 |
+
+Identifier columns (`feature_id`, `gene_id`, `feature_type`) are joined on when available.
+
+**How to read it:**
+
+```python
+qc["confound_r2_after"].max()        # ~0 → covariates were successfully removed
+qc["var_retained_frac"].median()     # the collateral cost of removing them
+```
+
+- `confound_r2_after` well above 0 means the residualization did not take — usually a
+  covariate name that did not resolve (check for warnings, below).
+- A very low `var_retained_frac` (say, median < 0.2) means your covariates are absorbing most
+  of the biological signal too. That is a sign the covariate is collinear with your trait of
+  interest — reconsider whether it belongs in `residualize_covariates`.
+- A high `confound_r2_before` confirms the covariate was worth regressing out in the first
+  place. If it was already ≈ 0, the covariate was doing nothing.
+
 ### How to configure it
 
 The `residualize_covariates` field in any backend config accepts a list of column names
-from the sample table. Columns that are absent from the sample table are silently skipped —
-there is no error.
+from the sample table. Columns that are absent from the sample table are skipped with a
+`RuntimeWarning` rather than raising — see [When a covariate does not
+resolve](#when-a-covariate-does-not-resolve).
 
 **Python:**
 
@@ -71,11 +146,30 @@ vae:
 primary trait, do not include it in `residualize_covariates` — this would remove the
 very signal you are trying to detect.
 
-### What happens when no covariates are present
+### When a covariate does not resolve
 
-If none of the listed columns exist in the sample table, the residualization step is
-skipped silently and the raw switch coordinates are used. For pilot runs or data without
-quality metrics, an empty list is valid:
+A name in `residualize_covariates` is dropped from the design matrix, with a
+`RuntimeWarning`, in two cases:
+
+| Case | Warning |
+|---|---|
+| The column is not in the sample table | `residualize_covariates not found in sample_table and ignored: [...]` |
+| The column exists but is constant (a numeric column with zero range, or a categorical with one level) | `residualize_covariates dropped as constant (no variance to regress out): [...]` |
+
+Neither raises. A constant covariate has no variance to regress out, so including it would
+only add a rank-deficient column to the design.
+
+These warnings are the first thing to check when `residualization_qc` shows a
+`confound_r2_after` that is not near zero. To make them fail loudly in a pipeline:
+
+```python
+import warnings
+warnings.simplefilter("error", RuntimeWarning)
+```
+
+If **none** of the listed columns resolve, the design reduces to an intercept, the switch
+coordinates pass through unchanged, and `residualization_qc` is left as `None`. For pilot
+runs or data without quality metrics, an empty list is valid and warning-free:
 
 ```python
 config = VaeModelConfig(residualize_covariates=[])
@@ -111,6 +205,11 @@ source) documented in [Tuning the VAE Backend](Tuning-the-VAE-Backend#opt-in-sta
 After module detection, IsoGraph computes a per-module **eigengene** (the mean of all
 gene switch scores within the module across samples) and tests it against each column in
 `trait_columns`.
+
+> **The eigengene is built from raw `feature_scores`, so this test is not covariate-adjusted**
+> even when `residualize_covariates` is set. See [Residualization is a *discovery-only*
+> knob](#residualization-is-a-discovery-only-knob). Treat `traits.parquet` as a screen and
+> run your own adjusted model for final inference.
 
 | Column type | Test | Output |
 |---|---|---|
@@ -186,10 +285,15 @@ fixture_vae_overrides:
 
 **Should I include `PMI` in both residualization and trait association?**
 
-You can. If `PMI` is in `residualize_covariates`, the switch scores no longer correlate
-with PMI — so `PMI` in `trait_columns` will yield near-zero effects. Include it in trait
-association only if you want to verify that residualization worked (it should give
-p-values near 1 after residualization).
+You can, but it no longer works as a check that residualization succeeded. Because
+`feature_scores` holds raw values, the eigengene fed to the trait test is *not*
+residualized — so `PMI` in `trait_columns` will still show whatever association it had in
+the raw data, even when `PMI` is in `residualize_covariates`. Use
+[`residualization_qc`](#checking-that-residualization-did-something-residualization_qc) to
+verify residualization worked; `confound_r2_after ≈ 0` is the check.
+
+(Before this change, `feature_scores` was residualized and a near-1 p-value here was the
+recommended check. That advice no longer holds.)
 
 **My sample table has `sex` not `Sex` — will it work?**
 
